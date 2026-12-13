@@ -44,6 +44,7 @@ public final class Action {
             case DUDE_FULL -> this.entity.executeDudeFullActivity(this.world, this.imageStore, scheduler);
             default ->
                     throw new UnsupportedOperationException(String.format("executeActivityAction not supported for %s", this.entity.getKind()));
+            case LAVA_CREATURE -> this.entity.executeLavaCreatureActivity(this.world, this.imageStore, scheduler);
         }
     }
 

@@ -27,6 +27,10 @@ public final class VirtualWorld extends PApplet {
     private WorldView view;
     private EventScheduler scheduler;
 
+    private int lavaCreatureCount;
+    private List<PImage> lavaBackgroundImages;
+    private List<PImage> lavaCreatureImages;
+
     public void settings() {
         size(VIEW_WIDTH, VIEW_HEIGHT);
     }
@@ -37,6 +41,8 @@ public final class VirtualWorld extends PApplet {
     public void setup() {
         parseCommandLine(ARGS);
         loadImages(IMAGE_LIST_FILE_NAME);
+        lavaBackgroundImages = LavaArt.background();
+        lavaCreatureImages = LavaArt.creature();
         loadWorld(loadFile, this.imageStore);
 
         this.view = new WorldView(VIEW_ROWS, VIEW_COLS, this, world, TILE_WIDTH, TILE_HEIGHT);
@@ -58,16 +64,15 @@ public final class VirtualWorld extends PApplet {
 
     // Just for debugging and for P5
     // Be sure to refactor this method as appropriate
+    @Override
     public void mousePressed() {
-        Point pressed = mouseToPoint();
-        System.out.println("CLICK! " + pressed.x + ", " + pressed.y);
+        //Convert Mouse Click Into World Position
+        Point center = mouseToPoint();
 
-        Optional<Entity> entityOptional = world.getOccupant(pressed);
-        if (entityOptional.isPresent()) {
-            Entity entity = entityOptional.get();
-            System.out.println(entity.getId() + ": " + entity.getKind() + " : " + entity.getHealth());
+        //Create Event If Position Is In The World
+        if(world.withinBounds(center)){
+            createLavaEvent(center);
         }
-
     }
 
     public void scheduleActions(WorldModel world, EventScheduler scheduler, ImageStore imageStore) {
@@ -147,5 +152,76 @@ public final class VirtualWorld extends PApplet {
         virtualWorld.update(lifetime);
 
         return virtualWorld.world.log();
+    }
+
+    //Changes Nearby Background Tiles Into Lava And Creates Lava Creature
+    private void createLavaEvent(Point center){
+
+        //Event Cannot Affect More Than 1/2 The World
+        int limit = (world.getRows() * world.getCols() / 2);
+        List<Point> area = new ArrayList<>();
+
+        //Start With Tile That Was Clicked
+        area.add(center);
+
+        //Add Surrounding Tiles in Lava Area
+        for(int dy = -1; dy <= 1; dy++){
+
+            for(int dx = -1; dx <= 1; dx++){
+
+                Point p = new Point(center.x + dx, center.y + dy);
+
+                //Center Already Added. Only Adds Positions Inside World
+                if((dx != 0 || dy != 0) && world.withinBounds(p)){
+                    area.add(p);
+                }
+            }
+        }
+        int count = Math.min(limit, area.size());
+
+        //Changes The Background Of Selected Tiles
+        for(int i = 0; i < count; i++){
+
+            world.setBackgroundCell(area.get(i), new Background("lava", lavaBackgroundImages));
+        }
+
+        if(count == 0){
+            return;
+        }
+
+        Point spawn = null;
+
+        //Looks For An Open Tile In LavaEvent
+        for(int i = 0; i < count && spawn == null; i++){
+
+            if(!world.isOccupied(area.get(i))){
+                spawn = area.get(i);
+            }
+        }
+
+        //If The Area Is Full Then Search Rest Of The World
+        for(int y = 0; y < world.getRows() && spawn == null; y++){
+
+            for(int x = 0; x < world.getCols() && spawn == null; x++){
+
+                Point p = new Point(x, y);
+
+                if(!world.isOccupied(p)){
+                    spawn = p;
+                }
+            }
+        }
+
+        //If Every Tile Is Occupied Then Remove The Entity At The Clicked Position In Order To Make Room
+        if(spawn == null){
+
+            spawn = center;
+            world.removeEntity(scheduler, world.getOccupant(spawn).orElseThrow());
+        }
+
+        //Creates Lava Creature Where 0.5 is Time Movement and 0.2 Is Animation Frames
+        Entity creature = new Entity(EntityKind.LAVA_CREATURE, "lava" + (++lavaCreatureCount), spawn, lavaCreatureImages, 0, 0, 0.5, 0.2, 0, 0);
+        world.addEntity(creature);
+        creature.scheduleActions(scheduler, world, imageStore);
     }
 }

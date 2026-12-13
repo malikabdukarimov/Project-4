@@ -319,6 +319,11 @@ public class Entity {
                 scheduler.scheduleEvent(this, Action.createAnimationAction(this, 0), getAnimationPeriod());
                 break;
 
+            case LAVA_CREATURE:
+                scheduler.scheduleEvent(this, Action.createActivityAction(this, world, imageStore), this.actionPeriod);
+                scheduler.scheduleEvent(this, Action.createAnimationAction(this, 0), getAnimationPeriod());
+                break;
+
             default:
         }
     }
@@ -376,7 +381,7 @@ public class Entity {
 
     public double getAnimationPeriod() {
         return switch (this.kind) {
-            case DUDE_FULL, DUDE_NOT_FULL, OBSTACLE, FAIRY, SAPLING, TREE -> this.animationPeriod;
+            case DUDE_FULL, DUDE_NOT_FULL, OBSTACLE, FAIRY, SAPLING, TREE, LAVA_CREATURE -> this.animationPeriod;
             default ->
                     throw new UnsupportedOperationException(String.format("getAnimationPeriod not supported for %s", this.kind));
         };
@@ -493,5 +498,25 @@ public class Entity {
      */
     public static Entity createDudeFull(String id, Point position, double actionPeriod, double animationPeriod, int resourceLimit, List<PImage> images) {
         return new Entity(EntityKind.DUDE_FULL, id, position, images, resourceLimit, 0, actionPeriod, animationPeriod, 0, 0);
+    }
+
+    public void executeLavaCreatureActivity(WorldModel world, ImageStore imageStore, EventScheduler scheduler){
+
+        List<Point> choices = new ArrayList<>(List.of(new Point(position.x + 1, position.y), new Point(position.x - 1, position.y), new Point(position.x, position.y + 1), new Point(position.x, position.y - 1)));
+
+        //Makes 4 Directions Random
+        Collections.shuffle(choices);
+
+        for(Point next : choices){
+
+            //Only Move To An Open Tile
+            if(world.withinBounds(next) && !world.isOccupied(next)){
+
+                world.moveEntity(scheduler, this, next);
+                break;
+            }
+        }
+        //Schedule Next Movement
+        scheduler.scheduleEvent(this, Action.createActivityAction(this, world, imageStore), actionPeriod);
     }
 }
